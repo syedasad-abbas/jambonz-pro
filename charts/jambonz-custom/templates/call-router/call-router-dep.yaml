@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: call-router
+  labels:
+    app: call-router
+spec:
+  replicas: {{ .Values.callRouter.replicas }}
+  selector:
+    matchLabels:
+      app: call-router
+  template:
+    metadata:
+      labels:
+        app: call-router
+    spec:
+      containers:
+        - name: call-router
+          image: {{ .Values.callRouter.image }}
+          ports:
+            - containerPort: 3000
+          env:
+            - name: JAMBONES_MYSQL_HOST
+              value: mysql
+            - name: JAMBONES_REDIS_HOST
+              value: redis
+            - name: JAMBONES_NETWORK_CIDR
+              value: "0.0.0.0/0"   # adjust to match your cluster’s pod network
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: call-router
+spec:
+  type: ClusterIP
+  selector:
+    app: call-router
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000

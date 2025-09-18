@@ -1,0 +1,32 @@
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-create
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    "helm.sh/hook": post-install
+    "helm.sh/hook-delete-policy": hook-succeeded
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-delete-policy": hook-succeeded
+spec:
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: db-create
+          image: {{ .Values.dbCreate.image }}
+          env:
+            - name: JAMBONES_MYSQL_HOST
+              value: "mysql.{{ .Release.Namespace }}.svc.cluster.local"
+            - name: JAMBONES_MYSQL_PORT
+              value: "3306"
+            - name: JAMBONES_MYSQL_USER
+              value: "{{ .Values.mysql.user }}"
+            - name: JAMBONES_MYSQL_PASSWORD
+              value: "{{ .Values.mysql.password }}"
+            - name: JAMBONES_MYSQL_DATABASE
+              value: "{{ .Values.mysql.database }}"
+
+            - name: JAMBONES_REDIS_HOST
+              value: "redis.{{ .Release.Namespace }}.svc.cluster.local"

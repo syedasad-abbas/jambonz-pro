@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rtpengine
+  labels:
+    app: rtpengine
+spec:
+  replicas: {{ .Values.rtpengine.replicas }}
+  selector:
+    matchLabels:
+      app: rtpengine
+  template:
+    metadata:
+      labels:
+        app: rtpengine
+    spec:
+      containers:
+        - name: rtpengine
+          image: {{ .Values.rtpengine.image }}
+{{- with .Values.rtpengine.imagePullPolicy }}
+          imagePullPolicy: {{ . }}
+{{- end }}
+          ports:
+            - containerPort: 22222
+            - containerPort: 23000
+            - containerPort: 30000
+{{- with .Values.rtpengine.resources }}
+{{- if . }}
+          resources:
+{{ toYaml . | indent 12 }}
+{{- end }}
+{{- end }}
+{{- $rtpDefaults := dict "enabled" true "image" "jambonz/rtpengine-sidecar:0.8.5" "imagePullPolicy" "IfNotPresent" }}
+{{- $sidecar := merge $rtpDefaults (.Values.rtpengine.sidecar | default dict) }}
+{{- if $sidecar.enabled }}
+        - name: rtpengine-sidecar
+          image: {{ $sidecar.image }}
+{{- with $sidecar.imagePullPolicy }}
+          imagePullPolicy: {{ . }}
+{{- end }}
+{{- $defaultEnv := list
+    (dict "name" "RTPENGINE_URL" "value" "http://127.0.0.1:22222")
+    (dict "name" "RTPENGINE_DTMF_LOG_PORT" "value" "22223")
+    (dict "name" "DRACHTIO_HOST" "value" (printf "drachtio.%s.svc.cluster.local" .Release.Namespace))
+    (dict "name" "DRACHTIO_PORT" "value" (printf "%s" .Values.drachtio.port))
+    (dict "name" "DRACHTIO_SECRET" "value" .Values.drachtio.secret)
+    (dict "name" "JAMBONES_REDIS_HOST" "value" (printf "redis.%s.svc.cluster.local" .Release.Namespace))
+    (dict "name" "JAMBONES_REDIS_PORT" "value" "6379")
+  }}
+{{- $extraEnv := $sidecar.env | default list }}
+{{- $allEnv := concat $defaultEnv $extraEnv }}
+          env:
+{{ toYaml $allEnv | indent 12 }}
+{{- with $sidecar.resources }}
+          resources:
+{{ toYaml . | indent 12 }}
+{{- end }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rtpengine
+spec:
+  type: ClusterIP
+  selector:
+    app: rtpengine
+  ports:
+    - name: control
+      port: 22222
+      targetPort: 22222
+    - name: rtp-low
+      port: 23000
+      targetPort: 23000
+    - name: rtp-high
+      port: 30000
+      targetPort: 30000

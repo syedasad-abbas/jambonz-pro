@@ -1,0 +1,5 @@
+apiVersion: v2
+name: jambonz-stack
+description: Helm chart for jambonz stack (sbc, feature server, call router, registrar, db, rtpengine)
+type: application
+version: 0.1.0

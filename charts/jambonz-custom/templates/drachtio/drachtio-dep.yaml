@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: drachtio
+  labels:
+    app: drachtio
+spec:
+  replicas: {{ .Values.drachtio.replicas | default 1 }}
+  selector:
+    matchLabels:
+      app: drachtio
+  template:
+    metadata:
+      labels:
+        app: drachtio
+    spec:
+      containers:
+        - name: drachtio
+          image: {{ .Values.drachtio.image }}
+          ports:
+            - containerPort: {{ .Values.drachtio.port }}
+            - containerPort: 5060
+          env:
+            - name: DRACHTIO_SECRET
+              value: {{ .Values.drachtio.secret | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: drachtio
+spec:
+  selector:
+    app: drachtio
+  ports:
+    - name: tcp
+      port: {{ .Values.drachtio.port }}
+      targetPort: {{ .Values.drachtio.port }}
+    - name: sip
+      port: 5060
+      targetPort: 5060

@@ -1,0 +1,122 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: feature-server
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: feature-server
+spec:
+  replicas: {{ .Values.featureServer.replicas }}
+  selector:
+    matchLabels:
+      app: feature-server
+  template:
+    metadata:
+      labels:
+        app: feature-server
+    spec:
+      containers:
+        - name: feature-server
+          image: {{ .Values.featureServer.image }}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+              protocol: TCP
+          env:
+            # --- MySQL ---
+            - name: JAMBONES_MYSQL_HOST
+              value: "mysql.{{ .Release.Namespace }}.svc.cluster.local"
+            - name: JAMBONES_MYSQL_PORT
+              value: "3306"
+            - name: JAMBONES_MYSQL_USER
+              value: "{{ .Values.mysql.user }}"
+            - name: JAMBONES_MYSQL_PASSWORD
+              value: "{{ .Values.mysql.password }}"
+            - name: JAMBONES_MYSQL_DATABASE
+              value: "{{ .Values.mysql.database }}"
+
+            # --- Redis ---
+            - name: JAMBONES_REDIS_HOST
+              value: "redis.{{ .Release.Namespace }}.svc.cluster.local"
+            - name: JAMBONES_REDIS_PORT
+              value: "6379"
+            - name: JAMBONES_REDIS_PASSWORD
+              value: "{{ .Values.redis.password }}"
+
+            # --- Drachtio client ---
+            - name: DRACHTIO_HOST
+              value: drachtio.{{ .Release.Namespace }}.svc.cluster.local
+            - name: DRACHTIO_PORT
+              value: "{{ .Values.drachtio.port }}"
+            - name: DRACHTIO_SECRET
+              value: "{{ .Values.drachtio.secret }}"
+
+            # --- RTPengine ---
+            - name: K8S_RTPENGINE_SERVICE_NAME
+              value: rtpengine.{{ .Release.Namespace }}.svc.cluster.local:22222
+
+            # --- Runtime ---
+            - name: NODE_ENV
+              value: "production"
+            - name: JAMBONES_LOGLEVEL
+              value: "info"
+            - name: JAMBONES_FREESWITCH
+              value: "{{ default "127.0.0.1:8021" .Values.featureServer.freeswitchAddress }}"
+            - name: JAMBONES_SUBNET
+              value: "{{ default "10.0.0.0/8" .Values.featureServer.subnet }}"
+          volumeMounts:
+            - name: temp-audio-volume
+              mountPath: /tmp
+{{- with .Values.featureServer.resources }}
+{{ toYaml (dict "resources" .) | indent 10 }}
+{{- end }}
+{{- $fsSidecarDefaults := dict "enabled" true "image" "drachtio/drachtio-freeswitch-mrf:0.5.6" "imagePullPolicy" "IfNotPresent" "args" (list "freeswitch" "--codec-answer-generous") }}
+{{- $fsSidecar := merge $fsSidecarDefaults (.Values.featureServer.freeswitchSidecar | default dict) }}
+{{- if $fsSidecar.enabled }}
+        - name: freeswitch
+          image: {{ $fsSidecar.image }}
+{{- with $fsSidecar.imagePullPolicy }}
+          imagePullPolicy: {{ . }}
+{{- end }}
+{{- if $fsSidecar.args }}
+          args:
+{{- range $fsSidecar.args }}
+            - {{ . | quote }}
+{{- end }}
+{{- end }}
+          ports:
+            - containerPort: 8081
+              protocol: TCP
+          volumeMounts:
+            - name: temp-audio-volume
+              mountPath: /tmp
+{{- with $fsSidecar.resources }}
+          resources:
+{{ toYaml . | indent 12 }}
+{{- end }}
+{{- end }}
+      volumes:
+        - name: temp-audio-volume
+{{- $tempAudio := .Values.featureServer.tempAudio }}
+{{- if and $tempAudio $tempAudio.sizeLimit }}
+          emptyDir:
+            sizeLimit: {{ $tempAudio.sizeLimit }}
+{{- else }}
+          emptyDir: {}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: feature-server
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app: feature-server
+  ports:
+    - name: http
+      protocol: TCP
+      port: 3000
+      targetPort: 3000
+  type: ClusterIP

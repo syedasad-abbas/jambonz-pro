@@ -1,0 +1,88 @@
+jambonzSecrets:
+  create: false
+  name: jambonz-secret
+  jwtSecret: "0f9c2a6c1b5e4d0fb0c0d522f64c7a13"
+  encryptionSecret: "6b17afc9225f451981b73d4eca88ef27"
+
+mysql:
+  image: mysql:8.0
+  rootPassword: rootpass
+  user: jambones
+  password: jambonespass
+  database: jambones
+  storage: 1Gi
+  existingSecret: null
+
+redis:
+  image: redis:7.0
+  password: ""
+
+sbcInbound:
+  image: jambonz/sbc-inbound:0.9.5-rc11
+  replicas: 1
+
+sbcOutbound:
+  image: jambonz/sbc-outbound:0.9.5-rc11
+  replicas: 1
+
+featureServer:
+  image: jambonz/feature-server:latest
+  replicas: 1
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+      ephemeral-storage: "1Gi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+      ephemeral-storage: "2Gi"
+  freeswitchAddress: "127.0.0.1:8021"
+  subnet: "10.42.0.0/16"
+  tempAudio:
+    sizeLimit: "1Gi"
+  freeswitchSidecar:
+    enabled: true
+    image: drachtio/drachtio-freeswitch-mrf:0.5.6
+    imagePullPolicy: IfNotPresent
+    args:
+      - freeswitch
+      - --codec-answer-generous
+    resources: {}
+
+callRouter:
+  image: jambonz/sbc-call-router:0.9.5-rc11
+  replicas: 1
+
+rtpengine:
+  image: jambonz/rtpengine:0.1.6
+  replicas: 1
+  service: "rtpengine"
+  imagePullPolicy: IfNotPresent
+  resources: {}
+  sidecar:
+    enabled: true
+    image: jambonz/rtpengine-sidecar:0.8.5
+    imagePullPolicy: IfNotPresent
+    env: []
+    resources: {}
+
+registrar:
+  image: jambonz/sbc-registrar:0.7.7-rc4
+  replicas: 1
+
+dbCreate:
+  image: jambonz/db-create:0.9.5-rc11
+
+drachtio:
+  image: drachtio/drachtio-server:latest
+  host: "drachtio-server"
+  port: "9022"  
+  secret: "cymru"
+
+influxdb:
+  image: influxdb:2.7
+  replicas: 1
+  storage: 1Gi
+  port: 8086
+  serviceName: timeseries   # 👈 matches your sbc-inbound env

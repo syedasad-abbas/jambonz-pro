@@ -1,0 +1,121 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sbc-inbound
+  labels:
+    app: sbc-inbound
+spec:
+  replicas: {{ .Values.sbcInbound.replicas }}
+  selector:
+    matchLabels:
+      app: sbc-inbound
+  template:
+    metadata:
+      labels:
+        app: sbc-inbound
+    spec:
+      containers:
+        - name: sbc-inbound
+          image: "{{ .Values.sbcInbound.image }}"
+          ports:
+            - containerPort: 5060
+            - containerPort: 3000
+          env:
+            # --- MySQL ---
+            - name: JAMBONES_MYSQL_HOST
+              value: "mysql.{{ .Release.Namespace }}.svc.cluster.local"
+            - name: JAMBONES_MYSQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.mysql.existingSecret | default "mysql-secret" }}
+                  key: username
+            - name: JAMBONES_MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.mysql.existingSecret | default "mysql-secret" }}
+                  key: password
+            - name: JAMBONES_MYSQL_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.mysql.existingSecret | default "mysql-secret" }}
+                  key: database
+
+            # --- Redis ---
+            - name: JAMBONES_REDIS_HOST
+              value: "redis.{{ .Release.Namespace }}.svc.cluster.local"
+            - name: JAMBONES_REDIS_PORT
+              value: "6379"
+
+            # --- Time-series (optional, remove if not using Influx) ---
+            - name: JAMBONES_TIME_SERIES_HOST
+              value: "timeseries.{{ .Release.Namespace }}.svc.cluster.local"
+
+            # --- Networking ---
+            - name: JAMBONES_NETWORK_CIDR
+              value: "0.0.0.0/0"
+
+            # --- Drachtio client ---
+            - name: DRACHTIO_HOST
+              value: "drachtio.{{ .Release.Namespace }}.svc.cluster.local"
+            - name: DRACHTIO_PORT
+              value: "9022"
+            - name: DRACHTIO_SECRET
+              value: "cymru"
+
+            # --- RTPengine discovery ---
+            - name: K8S_RTPENGINE_SERVICE_NAME
+              value: "rtpengine.{{ .Release.Namespace }}.svc.cluster.local:22222"
+
+            # --- Required Secrets ---
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.jambonzSecrets.name }}
+                  key: jwt_secret
+            - name: ENCRYPTION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.jambonzSecrets.name }}
+                  key: encryption_secret
+
+            # --- Runtime ---
+            - name: NODE_ENV
+              value: "production"
+            - name: JAMBONES_LOGLEVEL
+              value: "info"
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sbc-inbound
+  labels:
+    app: sbc-inbound
+spec:
+  type: ClusterIP
+  selector:
+    app: sbc-inbound
+  ports:
+    - name: sip
+      port: 5060
+      targetPort: 5060
+    - name: http
+      port: 3000
+      targetPort: 3000
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sbc-inbound-np
+  labels:
+    app: sbc-inbound
+spec:
+  type: NodePort   # ✅ Changed from LoadBalancer to NodePort
+  selector:
+    app: sbc-inbound
+  ports:
+    - name: sip
+      port: 5060        # Service port (inside cluster)
+      targetPort: 5060  # Container port
+      nodePort: 32050   # Optional: fixed NodePort (range 30000–32767)

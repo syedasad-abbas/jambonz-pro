@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.influxdb.serviceName }}
+  labels:
+    app: {{ .Values.influxdb.serviceName }}
+spec:
+  replicas: {{ .Values.influxdb.replicas }}
+  selector:
+    matchLabels:
+      app: {{ .Values.influxdb.serviceName }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.influxdb.serviceName }}
+    spec:
+      containers:
+        - name: influxdb
+          image: {{ .Values.influxdb.image }}
+          ports:
+            - containerPort: {{ .Values.influxdb.port }}
+          volumeMounts:
+            - name: influxdb-storage
+              mountPath: /var/lib/influxdb2
+      volumes:
+        - name: influxdb-storage
+          emptyDir: {}  # 👈 replace with PVC if you want persistence
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.influxdb.serviceName }}
+  labels:
+    app: {{ .Values.influxdb.serviceName }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ .Values.influxdb.serviceName }}
+  ports:
+    - name: http
+      port: {{ .Values.influxdb.port }}
+      targetPort: {{ .Values.influxdb.port }}
