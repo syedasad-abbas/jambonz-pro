@@ -1,5 +1,5 @@
 jambonzSecrets:
-  create: false
+  create: true
   name: jambonz-secret
   jwtSecret: "0f9c2a6c1b5e4d0fb0c0d522f64c7a13"
   encryptionSecret: "6b17afc9225f451981b73d4eca88ef27"
@@ -10,6 +10,7 @@ mysql:
   user: jambones
   password: jambonespass
   database: jambones
+  storageClassName: local-path
   storage: 1Gi
   existingSecret: null
 
@@ -20,14 +21,19 @@ redis:
 sbcInbound:
   image: jambonz/sbc-inbound:0.9.5-rc11
   replicas: 1
+  hostNetwork: true
+  k8sRtpengineServiceName: "rtpengine.jambonz.svc.cluster.local:22222"
 
 sbcOutbound:
   image: jambonz/sbc-outbound:0.9.5-rc11
   replicas: 1
+  k8sRtpengineServiceName: "rtpengine.jambonz.svc.cluster.local:22222"
 
 featureServer:
   image: jambonz/feature-server:latest
   replicas: 1
+  hostNetwork: false
+  k8sRtpengineServiceName: "rtpengine.jambonz.svc.cluster.local:22222"
   resources:
     requests:
       cpu: "100m"
@@ -49,6 +55,17 @@ featureServer:
       - freeswitch
       - --codec-answer-generous
     resources: {}
+  sbcs: "sbc-inbound.jambonz.svc.cluster.local"
+  mysqlConnectionLimit: 10
+  httpPort: 3000
+  httpIp: ""
+  googleCredentialsPath: ""
+  metricsEnabled: 0
+  stats:
+    host: "127.0.0.1"
+    port: 8125
+    protocol: "tcp"
+    telegraf: 0
 
 callRouter:
   image: jambonz/sbc-call-router:0.9.5-rc11
@@ -70,6 +87,7 @@ rtpengine:
 registrar:
   image: jambonz/sbc-registrar:0.7.7-rc4
   replicas: 1
+  k8sRtpengineServiceName: "rtpengine.jambonz.svc.cluster.local:22222"
 
 dbCreate:
   image: jambonz/db-create:0.9.5-rc11
@@ -79,7 +97,7 @@ drachtio:
   host: "drachtio-server"
   port: "9022"  
   secret: "cymru"
-
+  hostNetwork: true 
 influxdb:
   image: influxdb:2.7
   replicas: 1

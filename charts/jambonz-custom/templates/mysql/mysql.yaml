@@ -10,6 +10,9 @@ spec:
   resources:
     requests:
       storage: {{ .Values.mysql.storage }}
+{{- with .Values.mysql.storageClassName }}
+  storageClassName: {{ . }}
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment

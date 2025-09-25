@@ -16,6 +16,10 @@ spec:
       labels:
         app: feature-server
     spec:
+{{- if .Values.featureServer.hostNetwork }}
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+{{- end }}
       containers:
         - name: feature-server
           image: {{ .Values.featureServer.image }}
@@ -54,17 +58,59 @@ spec:
 
             # --- RTPengine ---
             - name: K8S_RTPENGINE_SERVICE_NAME
-              value: rtpengine.{{ .Release.Namespace }}.svc.cluster.local:22222
+              value: {{ default (printf "rtpengine.%s.svc.cluster.local" .Release.Namespace) .Values.featureServer.k8sRtpengineServiceName | quote }}
+            - name: K8S_RTPENGINE_SERVICE_PORT
+              value: {{ default "22222" .Values.featureServer.k8sRtpengineServicePort | quote }}
 
-            # --- Runtime ---
+                        # --- Runtime ---
             - name: NODE_ENV
               value: "production"
             - name: JAMBONES_LOGLEVEL
               value: "info"
+            - name: HTTP_PORT
+              value: {{ .Values.featureServer.httpPort | quote }}
+            {{- if .Values.featureServer.httpIp }}
+            - name: HTTP_IP
+              value: {{ .Values.featureServer.httpIp | quote }}
+            {{- end }}
+            - name: GOOGLE_APPLICATION_CREDENTIALS
+              value: {{ .Values.featureServer.googleCredentialsPath | quote }}
             - name: JAMBONES_FREESWITCH
-              value: "{{ default "127.0.0.1:8021" .Values.featureServer.freeswitchAddress }}"
+              value: {{ default "127.0.0.1:8021" .Values.featureServer.freeswitchAddress | quote }}
             - name: JAMBONES_SUBNET
-              value: "{{ default "10.0.0.0/8" .Values.featureServer.subnet }}"
+              value: {{ default "10.0.0.0/8" .Values.featureServer.subnet | quote }}
+            - name: JAMBONES_NETWORK_CIDR
+              value: {{ default "10.0.0.0/8" .Values.featureServer.subnet | quote }}
+            - name: JAMBONES_SBCS
+              value: {{ .Values.featureServer.sbcs | quote }}
+            - name: JAMBONES_MYSQL_CONNECTION_LIMIT
+              value: {{ .Values.featureServer.mysqlConnectionLimit | quote }}
+            - name: ENABLE_METRICS
+              value: {{ .Values.featureServer.metricsEnabled | quote }}
+            {{- with .Values.featureServer.stats }}
+            - name: JAMBONES_TIME_SERIES_HOST
+              value: {{ printf "timeseries.%s.svc.cluster.local" $.Release.Namespace | quote }}
+            - name: STATS_HOST
+              value: {{ .host | default "127.0.0.1" | quote }}
+            - name: STATS_PORT
+              value: {{ .port | default 8125 | quote }}
+            - name: STATS_PROTOCOL
+              value: {{ .protocol | default "tcp" | quote }}
+            - name: STATS_TELEGRAF
+              value: {{ .telegraf | default 0 | quote }}
+            {{- end }}
+
+            # --- Required Secrets ---
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.jambonzSecrets.name }}
+                  key: jwt_secret
+            - name: ENCRYPTION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.jambonzSecrets.name }}
+                  key: encryption_secret
           volumeMounts:
             - name: temp-audio-volume
               mountPath: /tmp

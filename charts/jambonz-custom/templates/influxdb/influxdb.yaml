@@ -1,42 +1,42 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ .Values.influxdb.serviceName }}
+  name: timeseries
   labels:
-    app: {{ .Values.influxdb.serviceName }}
+    app: timeseries
 spec:
-  replicas: {{ .Values.influxdb.replicas }}
+  replicas: 1
   selector:
     matchLabels:
-      app: {{ .Values.influxdb.serviceName }}
+      app: timeseries
   template:
     metadata:
       labels:
-        app: {{ .Values.influxdb.serviceName }}
+        app: timeseries
     spec:
       containers:
         - name: influxdb
-          image: {{ .Values.influxdb.image }}
+          image: influxdb:2.7
           ports:
-            - containerPort: {{ .Values.influxdb.port }}
+            - containerPort: 8086
           volumeMounts:
             - name: influxdb-storage
               mountPath: /var/lib/influxdb2
       volumes:
         - name: influxdb-storage
-          emptyDir: {}  # 👈 replace with PVC if you want persistence
+          emptyDir: {}   # replace with a PVC if you need persistent storage
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ .Values.influxdb.serviceName }}
+  name: timeseries
   labels:
-    app: {{ .Values.influxdb.serviceName }}
+    app: timeseries
 spec:
   type: ClusterIP
   selector:
-    app: {{ .Values.influxdb.serviceName }}
+    app: timeseries
   ports:
     - name: http
-      port: {{ .Values.influxdb.port }}
-      targetPort: {{ .Values.influxdb.port }}
+      port: 8086
+      targetPort: 8086

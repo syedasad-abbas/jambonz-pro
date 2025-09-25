@@ -67,7 +67,7 @@ spec:
 
             # --- RTPengine ---
             - name: K8S_RTPENGINE_SERVICE_NAME
-              value: rtpengine.{{ .Release.Namespace }}.svc.cluster.local:22222
+              value: {{ default (printf "rtpengine.%s.svc.cluster.local:22222" .Release.Namespace) .Values.sbcOutbound.k8sRtpengineServiceName | quote }}
 
             # --- Runtime ---
             - name: NODE_ENV

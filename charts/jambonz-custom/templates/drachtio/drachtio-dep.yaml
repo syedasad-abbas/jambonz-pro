@@ -14,6 +14,10 @@ spec:
       labels:
         app: drachtio
     spec:
+      {{- if .Values.drachtio.hostNetwork }}
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      {{- end }}
       containers:
         - name: drachtio
           image: {{ .Values.drachtio.image }}
